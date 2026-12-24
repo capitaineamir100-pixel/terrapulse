@@ -14,12 +14,12 @@ interface UseAuthResult {
   signInWithPassword: (email: string, password: string) => Promise<{ error: string | null }>;
   signUpWithPassword: (email: string, password: string) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
-  setupProfile: (username: string, homeCountryId: string) => Promise<{ error: string | null }>;
+  setupProfile: (username: string, homeSectorId: string) => Promise<{ error: string | null }>;
   setProfileState: (next: Profile) => void;
   refreshProfile: () => Promise<void>;
 }
 
-const DEMO_PROFILE_KEY = 'terrapulse_demo_profile_v1';
+const DEMO_PROFILE_KEY = 'terrapulse_v2_demo_profile';
 
 export function useAuth(): UseAuthResult {
   const [session, setSession] = useState<Session | null>(null);
@@ -45,14 +45,13 @@ export function useAuth(): UseAuthResult {
 
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) {
-      // Mode aperçu local uniquement lorsque .env.local n'est pas encore configuré
       try {
         const raw = localStorage.getItem(DEMO_PROFILE_KEY);
         if (raw) {
           setProfile(JSON.parse(raw) as Profile);
         }
       } catch {
-        // Ignore storage parse error
+        // Ignore storage error
       }
       setLoading(false);
       return;
@@ -150,7 +149,7 @@ export function useAuth(): UseAuthResult {
   }, []);
 
   const setupProfile = useCallback(
-    async (username: string, homeCountryId: string) => {
+    async (username: string, homeSectorId: string) => {
       setAuthError(null);
       const trimmed = username.trim();
       if (trimmed.length < 2 || trimmed.length > 24) {
@@ -162,7 +161,8 @@ export function useAuth(): UseAuthResult {
         const demoProfile: Profile = {
           id: 'demo-local-user',
           username: trimmed,
-          home_country_id: homeCountryId,
+          home_country_id: null,
+          home_sector_id: homeSectorId,
           points: 5,
           streak: 1,
           total_actions: 0,
@@ -175,9 +175,9 @@ export function useAuth(): UseAuthResult {
         return { error: null };
       }
 
-      const { data, error } = await supabase.rpc('setup_profile', {
+      const { data, error } = await supabase.rpc('setup_sector_profile', {
         p_username: trimmed,
-        p_home_country_id: homeCountryId,
+        p_home_sector_id: homeSectorId,
       });
 
       if (error) {
@@ -192,8 +192,9 @@ export function useAuth(): UseAuthResult {
     [setProfileState]
   );
 
+  // Demande l'onboarding si aucun profil ou si ancien profil V1 sans refuge d'attache
   const needsOnboarding = isSupabaseConfigured
-    ? Boolean(session?.user && !profile)
+    ? Boolean(session?.user && (!profile || !profile.home_sector_id))
     : !profile;
 
   return {

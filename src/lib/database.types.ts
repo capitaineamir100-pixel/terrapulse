@@ -1,34 +1,35 @@
-export type ActionType =
-  | 'reforest'
-  | 'clean_water'
-  | 'clean_energy'
-  | 'protect_biome'
-  | 'resilience_aid';
+import type {
+  BiomeType,
+  HazardType,
+  LifeStage,
+  PlanetaryEra,
+  Sector,
+  StoneActionType,
+  StoneLog,
+  LayDailyStoneResult,
+} from './v2.types';
+
+export type {
+  BiomeType,
+  HazardType,
+  LifeStage,
+  PlanetaryEra,
+  Sector,
+  StoneActionType,
+  StoneLog,
+  LayDailyStoneResult,
+};
 
 export type LedgerSourceType =
   | 'rewarded_ads'
   | 'sanctuary_donation'
   | 'partner_grant';
 
-export type Country = {
-  id: string;
-  iso_alpha3: string;
-  name_fr: string;
-  region: string;
-  vitality: number;
-  biodiversity: number;
-  water: number;
-  air: number;
-  resilience: number;
-  sanctuary_level: number;
-  total_actions: number;
-  updated_at: string;
-};
-
 export type Profile = {
   id: string;
   username: string;
-  home_country_id: string;
+  home_country_id: string | null;
+  home_sector_id: string | null;
   points: number;
   streak: number;
   total_actions: number;
@@ -38,25 +39,18 @@ export type Profile = {
   updated_at: string;
 };
 
-export type ActionLog = {
-  id: string;
-  user_id: string;
-  country_id: string;
-  action_type: ActionType;
-  points_cost: number;
-  vitality_delta: number;
-  action_date: string;
-  created_at: string;
-};
-
 export type DailyReport = {
   id: string;
   report_date: string;
   global_vitality: number;
   vitality_delta: number;
   total_actions: number;
-  top_country_id: string | null;
-  most_fragile_country_id: string | null;
+  era_level: PlanetaryEra;
+  active_hazards_count: number;
+  healed_sectors_count: number;
+  top_sector_id: string | null;
+  most_irradiated_sector_id: string | null;
+  hazards_summary_fr: string | null;
   summary_fr: string;
   created_at: string;
 };
@@ -82,33 +76,26 @@ export type ClaimDailyPointsResult = {
   profile: Profile;
 };
 
-export type PerformDailyActionResult = {
-  country: Country;
-  profile: Profile;
-  vitality_delta: number;
-  action_type: ActionType;
-};
-
 export type Database = {
   public: {
     Tables: {
-      countries: {
-        Row: Country;
-        Insert: Partial<Country> & Pick<Country, 'id' | 'iso_alpha3' | 'name_fr' | 'region'>;
-        Update: Partial<Country>;
+      sectors: {
+        Row: Sector;
+        Insert: Partial<Sector> & Pick<Sector, 'id' | 'lat' | 'lon' | 'biome'>;
+        Update: Partial<Sector>;
         Relationships: [];
       };
       profiles: {
         Row: Profile;
-        Insert: Partial<Profile> & Pick<Profile, 'id' | 'username' | 'home_country_id'>;
+        Insert: Partial<Profile> & Pick<Profile, 'id' | 'username'>;
         Update: Partial<Profile>;
         Relationships: [];
       };
-      actions_log: {
-        Row: ActionLog;
-        Insert: Partial<ActionLog> &
-          Pick<ActionLog, 'user_id' | 'country_id' | 'action_type' | 'points_cost' | 'vitality_delta'>;
-        Update: Partial<ActionLog>;
+      stones_log: {
+        Row: StoneLog;
+        Insert: Partial<StoneLog> &
+          Pick<StoneLog, 'user_id' | 'sector_id' | 'action_type' | 'points_cost' | 'vitality_delta'>;
+        Update: Partial<StoneLog>;
         Relationships: [];
       };
       daily_reports: {
@@ -132,10 +119,10 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
-      setup_profile: {
+      setup_sector_profile: {
         Args: {
           p_username: string;
-          p_home_country_id: string;
+          p_home_sector_id: string;
         };
         Returns: Profile;
       };
@@ -143,12 +130,12 @@ export type Database = {
         Args: Record<PropertyKey, never>;
         Returns: ClaimDailyPointsResult;
       };
-      perform_daily_action: {
+      lay_daily_stone: {
         Args: {
-          p_country_id: string;
-          p_action_type: ActionType;
+          p_sector_id: string;
+          p_action_type: StoneActionType;
         };
-        Returns: PerformDailyActionResult;
+        Returns: LayDailyStoneResult;
       };
     };
     Enums: {

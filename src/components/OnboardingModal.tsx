@@ -1,52 +1,57 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Globe2, Mail, Search, X } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
-import type { Country } from '../lib/database.types';
+import type { Sector } from '../lib/database.types';
+import { BIOME_LABELS, formatCoords } from '../lib/v2Constants';
 
 interface OnboardingModalProps {
   open: boolean;
   isSupabaseConfigured: boolean;
   user: User | null;
-  countries: Country[];
+  sectors: Sector[];
+  initialUsername?: string;
+  initialSectorId?: string;
   onClose: () => void;
   onSignInWithMagicLink: (email: string) => Promise<{ error: string | null }>;
   onSignInWithPassword: (email: string, password: string) => Promise<{ error: string | null }>;
   onSignUpWithPassword: (email: string, password: string) => Promise<{ error: string | null }>;
-  onSetupProfile: (username: string, homeCountryId: string) => Promise<{ error: string | null }>;
+  onSetupProfile: (username: string, homeSectorId: string) => Promise<{ error: string | null }>;
 }
 
 export function OnboardingModal({
   open,
   isSupabaseConfigured,
   user,
-  countries,
+  sectors,
+  initialUsername = '',
+  initialSectorId,
   onClose,
   onSignInWithMagicLink,
   onSignInWithPassword,
   onSignUpWithPassword,
   onSetupProfile,
 }: OnboardingModalProps) {
-  const [authMode, setAuthMode] = useState<'magic' | 'login' | 'signup'>('magic');
+  const [authMode, setAuthMode] = useState<'login' | 'signup' | 'magic'>('signup');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authNotice, setAuthNotice] = useState<string | null>(null);
-  const [username, setUsername] = useState('');
+  const [username, setUsername] = useState(initialUsername);
   const [search, setSearch] = useState('');
-  const [selectedCountryId, setSelectedCountryId] = useState('854'); // Burkina Faso par défaut
+  const [selectedSectorId, setSelectedSectorId] = useState(
+    initialSectorId || sectors[Math.floor(sectors.length * 0.45)]?.id || 'S-200'
+  );
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const filteredCountries = useMemo(() => {
+  const filteredSectors = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = countries.filter((c) => c.id !== '010');
-    if (!q) return list;
-    return list.filter(
-      (c) =>
-        c.name_fr.toLowerCase().includes(q) ||
-        c.region.toLowerCase().includes(q) ||
-        c.iso_alpha3.toLowerCase().includes(q)
+    if (!q) return sectors.slice(0, 80);
+    return sectors.filter(
+      (s) =>
+        s.id.toLowerCase().includes(q) ||
+        BIOME_LABELS[s.biome].toLowerCase().includes(q)
     );
-  }, [countries, search]);
+  }, [sectors, search]);
 
   if (!open) return null;
 
@@ -80,7 +85,10 @@ export function OnboardingModal({
     setError(null);
     setSubmitting(true);
     try {
-      const res = await onSetupProfile(username, selectedCountryId);
+      const targetId = sectors.some((s) => s.id === selectedSectorId)
+        ? selectedSectorId
+        : sectors[0]?.id ?? 'S-001';
+      const res = await onSetupProfile(username, targetId);
       if (res.error) setError(res.error);
       else onClose();
     } finally {
@@ -112,12 +120,12 @@ export function OnboardingModal({
           </div>
           <div>
             <h2 className="font-display text-xl font-semibold text-[#edf3ee]">
-              {showAuthStep ? 'Rejoindre TerraPulse' : 'Choisissez votre pays d’attache'}
+              {showAuthStep ? 'Rejoindre L’Après-Brume' : 'Choisissez votre refuge d’attache'}
             </h2>
             <p className="text-xs text-[#9eb5ae]">
               {showAuthStep
-                ? 'Authentification sécurisée via Supabase.'
-                : 'Une action par jour UTC sur n’importe quel pays.'}
+                ? 'Plus de frontières : reconstruisons la Terre ensemble.'
+                : 'Un secteur sur le globe pour ancrer votre présence.'}
             </p>
           </div>
         </div>
@@ -127,9 +135,9 @@ export function OnboardingModal({
             <div className="grid grid-cols-3 gap-1 rounded-xl bg-black/25 p-1 text-xs">
               {(
                 [
-                  ['magic', 'Lien e-mail'],
-                  ['login', 'Connexion'],
                   ['signup', 'Inscription'],
+                  ['login', 'Connexion'],
+                  ['magic', 'Lien e-mail'],
                 ] as const
               ).map(([mode, label]) => (
                 <button
@@ -220,7 +228,7 @@ export function OnboardingModal({
           <form onSubmit={handleProfileSubmit} className="mt-5 space-y-4">
             {!isSupabaseConfigured && (
               <p className="rounded-xl border border-[#f3cf7a]/25 bg-[#f3cf7a]/10 px-3 py-2 text-[11px] text-[#f3cf7a]">
-                Aperçu local : ce profil est enregistré dans votre navigateur en attendant vos clés Supabase.
+                Aperçu local : ce profil est enregistré dans votre navigateur.
               </p>
             )}
 
@@ -229,7 +237,7 @@ export function OnboardingModal({
                 htmlFor="onboarding-username"
                 className="mb-1 block text-xs font-medium text-[#cddad4]"
               >
-                Pseudo
+                Pseudo de bâtisseur
               </label>
               <input
                 id="onboarding-username"
@@ -239,53 +247,56 @@ export function OnboardingModal({
                 maxLength={24}
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Ex : GardienDuSahel"
+                placeholder="Ex : SemeurDesCendres"
                 className="w-full rounded-xl border border-white/12 bg-black/25 px-3 py-2.5 text-sm text-[#edf3ee] placeholder:text-[#6f8780] focus:border-[#46c98e] focus:outline-none"
               />
             </div>
 
             <div>
               <label
-                htmlFor="onboarding-country-search"
+                htmlFor="onboarding-sector-search"
                 className="mb-1 block text-xs font-medium text-[#cddad4]"
               >
-                Pays d’attache
+                Refuge d’attache (secteur naturel)
               </label>
               <div className="relative mb-2">
                 <Search className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2 text-[#9eb5ae]" />
                 <input
-                  id="onboarding-country-search"
+                  id="onboarding-sector-search"
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Rechercher un pays…"
+                  placeholder="Filtrer par biome (Forêt, Littoral, Bassin…) ou S-210"
                   className="w-full rounded-xl border border-white/12 bg-black/25 py-2 pr-3 pl-8 text-xs text-[#edf3ee] placeholder:text-[#6f8780] focus:border-[#46c98e] focus:outline-none"
                 />
               </div>
               <div className="max-h-44 overflow-y-auto rounded-xl border border-white/10 bg-black/20 p-1">
-                {filteredCountries.map((country) => {
-                  const active = selectedCountryId === country.id;
+                {filteredSectors.map((sector) => {
+                  const active = selectedSectorId === sector.id;
                   return (
                     <button
-                      key={country.id}
+                      key={sector.id}
                       type="button"
-                      onClick={() => setSelectedCountryId(country.id)}
+                      onClick={() => setSelectedSectorId(sector.id)}
                       className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs transition ${
                         active
                           ? 'bg-[#278a65]/30 font-semibold text-white'
                           : 'text-[#cddad4] hover:bg-white/5'
                       }`}
                     >
-                      <span>{country.name_fr}</span>
-                      <span className="font-mono-num text-[11px] text-[#9eb5ae]">
-                        {country.vitality.toFixed(0)} %
+                      <span>
+                        <span className="font-mono-num">{sector.id}</span> ·{' '}
+                        {BIOME_LABELS[sector.biome]}
+                      </span>
+                      <span className="font-mono-num text-[10px] text-[#9eb5ae]">
+                        {formatCoords(sector.lat, sector.lon)}
                       </span>
                     </button>
                   );
                 })}
-                {filteredCountries.length === 0 && (
+                {filteredSectors.length === 0 && (
                   <p className="px-3 py-4 text-center text-xs text-[#9eb5ae]">
-                    Aucun pays trouvé.
+                    Aucun secteur correspondant.
                   </p>
                 )}
               </div>
@@ -303,7 +314,7 @@ export function OnboardingModal({
               disabled={submitting}
               className="w-full rounded-xl bg-[#278a65] py-2.5 text-sm font-semibold text-white transition hover:bg-[#2fa076] disabled:opacity-60"
             >
-              {submitting ? 'Enregistrement…' : 'Commencer l’aventure (5 pts offerts)'}
+              {submitting ? 'Ancrage en cours…' : 'Établir mon refuge (5 pts offerts)'}
             </button>
           </form>
         )}

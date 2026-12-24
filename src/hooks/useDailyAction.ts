@@ -1,12 +1,17 @@
 import { useCallback, useState } from 'react';
-import type { ActionType, Country, Profile } from '../lib/database.types';
-import { ACTION_META_MAP, getUtcTodayIso } from '../lib/gameConstants';
+import type { Profile, Sector, StoneActionType } from '../lib/database.types';
+import {
+  STONE_ACTION_MAP,
+  computeLifeStage,
+  getUtcTodayIso,
+} from '../lib/v2Constants';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
 interface UseDailyActionOptions {
   profile: Profile | null;
+  isLocalFallback: boolean;
   onProfileUpdate: (next: Profile) => void;
-  onCountryUpdate: (next: Country) => void;
+  onSectorUpdate: (next: Sector) => void;
 }
 
 export interface ActionFeedback {
@@ -16,8 +21,9 @@ export interface ActionFeedback {
 
 export function useDailyAction({
   profile,
+  isLocalFallback,
   onProfileUpdate,
-  onCountryUpdate,
+  onSectorUpdate,
 }: UseDailyActionOptions) {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [claiming, setClaiming] = useState<boolean>(false);
@@ -31,7 +37,7 @@ export function useDailyAction({
 
   const claimDailyPoints = useCallback(async () => {
     if (!profile) {
-      setFeedback({ type: 'error', message: 'Créez d’abord votre profil joueur.' });
+      setFeedback({ type: 'error', message: 'Créez d’abord votre profil survivant.' });
       return false;
     }
     if (hasClaimedToday) {
@@ -46,7 +52,7 @@ export function useDailyAction({
     setFeedback(null);
 
     try {
-      if (!isSupabaseConfigured || !supabase) {
+      if (!isSupabaseConfigured || !supabase || isLocalFallback) {
         const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
         const nextStreak = profile.last_claim_date === yesterday ? profile.streak + 1 : 1;
         const awarded = 3 + Math.min(nextStreak - 1, 2);
@@ -90,20 +96,20 @@ export function useDailyAction({
     } finally {
       setClaiming(false);
     }
-  }, [hasClaimedToday, onProfileUpdate, profile, todayUtc]);
+  }, [hasClaimedToday, isLocalFallback, onProfileUpdate, profile, todayUtc]);
 
-  const performAction = useCallback(
-    async (country: Country, actionType: ActionType) => {
+  const layStone = useCallback(
+    async (sector: Sector, actionType: StoneActionType) => {
       if (!profile) {
-        setFeedback({ type: 'error', message: 'Connectez-vous pour agir sur la carte.' });
+        setFeedback({ type: 'error', message: 'Connectez-vous pour poser votre pierre.' });
         return false;
       }
 
-      const meta = ACTION_META_MAP[actionType];
+      const meta = STONE_ACTION_MAP[actionType];
       if (hasActedToday) {
         setFeedback({
           type: 'error',
-          message: 'Votre action quotidienne UTC a déjà été utilisée.',
+          message: 'Votre pierre quotidienne UTC a déjà été posée.',
         });
         return false;
       }
@@ -119,20 +125,51 @@ export function useDailyAction({
       setFeedback(null);
 
       try {
-        if (!isSupabaseConfigured || !supabase) {
-          const fragilityBonus = country.vitality < 40 ? 1.25 : 1;
-          const vDelta = Number((meta.deltas.vitality * fragilityBonus).toFixed(2));
-          const updatedCountry: Country = {
-            ...country,
-            vitality: Math.min(100, Number((country.vitality + vDelta).toFixed(2))),
-            biodiversity: Math.min(100, Number((country.biodiversity + meta.deltas.biodiversity).toFixed(2))),
-            water: Math.min(100, Number((country.water + meta.deltas.water).toFixed(2))),
-            air: Math.min(100, Number((country.air + meta.deltas.air).toFixed(2))),
-            resilience: Math.min(100, Number((country.resilience + meta.deltas.resilience).toFixed(2))),
-            sanctuary_level: country.sanctuary_level + (meta.deltas.sanctuary ?? 0),
-            total_actions: country.total_actions + 1,
+        if (!isSupabaseConfigured || !supabase || isLocalFallback) {
+          let mult = 1;
+          if (sector.purity < 40) {
+            if (actionType === 'decontaminate') mult = 1.25;
+            else if (
+              actionType === 'build_refuge' ||
+              actionType === 'reseed' ||
+              actionType === 'solar_sanctuary'
+            ) {
+              mult = 0.65;
+            }
+          }
+
+          const newPurity = Math.min(100, Number((sector.purity + meta.deltas.purity * mult).toFixed(2)));
+          const newBio = Math.min(100, Number((sector.biosphere + meta.deltas.biosphere * mult).toFixed(2)));
+          const newRefuges = Math.min(100, Number((sector.refuges + meta.deltas.refuges * mult).toFixed(2)));
+          const newEnergy = Math.min(100, Number((sector.energy + meta.deltas.energy * mult).toFixed(2)));
+          const newVitality = Number(
+            (newPurity * 0.3 + newBio * 0.3 + newRefuges * 0.2 + newEnergy * 0.2).toFixed(2)
+          );
+          const vDelta = Number((newVitality - sector.vitality).toFixed(2));
+          const clearsHazard =
+            sector.active_hazard !== null &&
+            (actionType === 'decontaminate' ||
+              actionType === 'solar_sanctuary' ||
+              actionType === 'purify_water');
+
+          const updatedSector: Sector = {
+            ...sector,
+            purity: newPurity,
+            biosphere: newBio,
+            refuges: newRefuges,
+            energy: newEnergy,
+            vitality: newVitality,
+            sanctuary_level: sector.sanctuary_level + (meta.deltas.sanctuary ?? 0),
+            vegetation_stage: computeLifeStage(newBio),
+            water_stage: computeLifeStage((newBio + newPurity) / 2),
+            refuge_stage: computeLifeStage(newRefuges),
+            wildlife_stage:
+              newPurity >= 55 && newBio >= 55 ? computeLifeStage(newBio) : 0,
+            active_hazard: clearsHazard ? null : sector.active_hazard,
+            total_stones: sector.total_stones + 1,
             updated_at: new Date().toISOString(),
           };
+
           const updatedProfile: Profile = {
             ...profile,
             points: profile.points - meta.cost,
@@ -140,39 +177,42 @@ export function useDailyAction({
             last_action_date: todayUtc,
             updated_at: new Date().toISOString(),
           };
-          onCountryUpdate(updatedCountry);
+
+          onSectorUpdate(updatedSector);
           onProfileUpdate(updatedProfile);
           setFeedback({
             type: 'success',
-            message: `${meta.label} appliquée à ${country.name_fr} (+${vDelta.toFixed(2)} % vitalité).`,
+            message: `Pierre posée (${meta.label}) sur ${sector.id} (+${vDelta.toFixed(2)} % renaissance).`,
           });
           return true;
         }
 
-        const { data, error } = await supabase.rpc('perform_daily_action', {
-          p_country_id: country.id,
+        const { data, error } = await supabase.rpc('lay_daily_stone', {
+          p_sector_id: sector.id,
           p_action_type: actionType,
         });
         if (error) throw error;
 
-        onCountryUpdate(data.country);
+        onSectorUpdate(data.sector);
         onProfileUpdate(data.profile);
         setFeedback({
           type: 'success',
-          message: `${meta.label} appliquée à ${data.country.name_fr} (+${Number(data.vitality_delta).toFixed(2)} % vitalité).`,
+          message: `Pierre posée (${meta.label}) sur ${data.sector.id} (+${Number(
+            data.vitality_delta
+          ).toFixed(2)} % renaissance).`,
         });
         return true;
       } catch (err) {
         setFeedback({
           type: 'error',
-          message: err instanceof Error ? err.message : 'Erreur lors de l’exécution de l’action.',
+          message: err instanceof Error ? err.message : 'Erreur lors de la pose de la pierre.',
         });
         return false;
       } finally {
         setSubmitting(false);
       }
     },
-    [hasActedToday, onCountryUpdate, onProfileUpdate, profile, todayUtc]
+    [hasActedToday, isLocalFallback, onProfileUpdate, onSectorUpdate, profile, todayUtc]
   );
 
   return {
@@ -183,6 +223,6 @@ export function useDailyAction({
     feedback,
     clearFeedback,
     claimDailyPoints,
-    performAction,
+    layStone,
   };
 }

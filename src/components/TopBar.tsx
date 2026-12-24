@@ -9,17 +9,19 @@ import {
   Sparkles,
   UserCheck,
 } from 'lucide-react';
-import type { Profile } from '../lib/database.types';
-import { formatUtcCountdown } from '../lib/gameConstants';
+import type { PlanetaryEra, Profile } from '../lib/database.types';
+import { ERA_META, formatUtcCountdown } from '../lib/v2Constants';
 
 interface TopBarProps {
   globalVitality: number;
+  era: PlanetaryEra;
   profile: Profile | null;
   hasClaimedToday: boolean;
   hasActedToday: boolean;
   claiming: boolean;
   isLiveConnected: boolean;
   isSupabaseConfigured: boolean;
+  needsV2Migration: boolean;
   onClaimPoints: () => void;
   onOpenJournal: () => void;
   onOpenLedger: () => void;
@@ -29,12 +31,14 @@ interface TopBarProps {
 
 export function TopBar({
   globalVitality,
+  era,
   profile,
   hasClaimedToday,
   hasActedToday,
   claiming,
   isLiveConnected,
   isSupabaseConfigured,
+  needsV2Migration,
   onClaimPoints,
   onOpenJournal,
   onOpenLedger,
@@ -50,9 +54,12 @@ export function TopBar({
     return () => window.clearInterval(timer);
   }, []);
 
+  const eraInfo = ERA_META[era];
+  const liveReady = isSupabaseConfigured && !needsV2Migration;
+
   return (
     <header className="atlas-panel relative z-20 flex flex-wrap items-center justify-between gap-3 border-x-0 border-t-0 px-4 py-2.5 sm:px-5">
-      {/* Identité */}
+      {/* Identité & Ère */}
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#278a65]/20 text-[#5ec79a]">
           <Globe2 className="h-5 w-5" />
@@ -62,30 +69,33 @@ export function TopBar({
             <h1 className="font-display text-lg leading-none font-semibold tracking-tight text-[#edf3ee]">
               TerraPulse
             </h1>
+            <span className="hidden rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[10px] font-medium text-[#d4e0db] md:inline-flex">
+              {eraInfo.shortName}
+            </span>
             <span
               className="hidden items-center gap-1 rounded-full bg-white/5 px-2 py-0.5 text-[10px] font-medium text-[#9eb5ae] sm:inline-flex"
               title={
-                isSupabaseConfigured
+                liveReady
                   ? isLiveConnected
                     ? 'Synchronisé en temps réel avec Supabase'
                     : 'Connexion temps réel en cours'
-                  : 'Mode aperçu local (variables .env.local non configurées)'
+                  : 'Mode aperçu local (en attente de migration V2 ou .env.local)'
               }
             >
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  isSupabaseConfigured
+                  liveReady
                     ? isLiveConnected
                       ? 'bg-[#46c98e]'
                       : 'bg-[#d9a441]'
                     : 'bg-[#9eb5ae]'
                 }`}
               />
-              {isSupabaseConfigured ? (isLiveConnected ? 'En direct' : 'Sync…') : 'Aperçu local'}
+              {liveReady ? (isLiveConnected ? 'En direct' : 'Sync…') : 'Aperçu V2'}
             </span>
           </div>
           <p className="mt-0.5 text-[11px] text-[#9eb5ae]">
-            Vitalité mondiale :{' '}
+            Renaissance mondiale :{' '}
             <span className="font-mono-num font-semibold text-[#edf3ee]">
               {globalVitality.toFixed(2)} %
             </span>
@@ -97,7 +107,7 @@ export function TopBar({
       <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
         {profile && (
           <>
-            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/20 px-3 py-1.5 text-xs">
+            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/25 px-3 py-1.5 text-xs">
               <div className="flex items-center gap-1.5" title="Points disponibles">
                 <Sparkles className="h-3.5 w-3.5 text-[#f3cf7a]" />
                 <span className="font-mono-num font-semibold text-[#edf3ee]">
@@ -141,7 +151,7 @@ export function TopBar({
                     : 'border-[#f3cf7a]/25 bg-[#f3cf7a]/10 text-[#f3cf7a]'
                 }`}
               >
-                {hasActedToday ? 'Action du jour faite' : '1 action prête'}
+                {hasActedToday ? 'Pierre posée' : '1 pierre prête'}
               </span>
             )}
           </>
@@ -186,7 +196,7 @@ export function TopBar({
             onClick={onOpenOnboarding}
             className="rounded-xl bg-[#278a65] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#2fa076]"
           >
-            Jouer
+            Poser sa pierre
           </button>
         )}
       </div>

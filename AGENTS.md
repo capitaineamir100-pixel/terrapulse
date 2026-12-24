@@ -120,6 +120,6 @@ terrapulse/
 ## 6. Plan d’exécution V2 (pour reprise fluide)
 
 - [x] **Phase 1 — Fondations & Données V2** : `AGENTS.md` V2, génération des ~400 secteurs géodésiques terrestres avec voisins et cratères irradiés, migrations `003_v2_globe_sectors.sql` & `004_seed_sectors.sql`, types TS (`v2.types.ts`), constantes (`v2Constants.ts`), installation de `three`.
-- [ ] **Phase 2 — Globe 3D Vivant (`Globe3D.tsx`)** : sphère terrestre + océans animés + atmosphère évolutive selon l’Ère + maillage d’hexagones cliquables + zoom/orbite tactile fluide + `InstancedMesh` pour la verdure, les constructions minimalistes lumineuses, les eaux qui reviennent et les animaux (oiseaux en vol + faune de surface) + marqueurs d’aléas climatiques.
-- [ ] **Phase 3 — Connexion UI & Hooks V2** : basculer `useWorldData`, `useDailyAction`, `ActionDrawer`, `TopBar`, `OnboardingModal`, `MorningJournal` et `App.tsx` sur `sectors` / `lay_daily_stone`, puis supprimer les fichiers V1 obsolètes.
+- [x] **Phase 2 — Globe 3D Vivant (`Globe3D.tsx`)** : sphère terrestre + océans animés + atmosphère évolutive selon l’Ère + maillage d’hexagones cliquables + zoom/orbite tactile fluide + `InstancedMesh` pour la verdure, les constructions minimalistes lumineuses, les eaux qui reviennent et les animaux (oiseaux en vol + faune de surface) + marqueurs d’aléas climatiques.
+- [x] **Phase 3 — Connexion UI & Hooks V2** : basculer `useWorldData`, `useDailyAction`, `ActionDrawer`, `TopBar`, `OnboardingModal`, `MorningJournal` et `App.tsx` sur `sectors` / `lay_daily_stone`, puis supprimer les fichiers V1 obsolètes.
 - [ ] **Phase 4 — Mise en production** : exécution de `003` & `004` dans Supabase, activation du cron quotidien `run_daily_world_tick` (00:05 UTC), tests mobile/desktop et déploiement Vercel.

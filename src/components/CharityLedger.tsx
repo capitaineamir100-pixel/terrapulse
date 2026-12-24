@@ -1,6 +1,6 @@
 import { CheckCircle2, HeartHandshake, X } from 'lucide-react';
 import type { CharityLedgerEntry } from '../lib/database.types';
-import { LEDGER_SOURCE_LABELS, formatDateFr, formatEur } from '../lib/gameConstants';
+import { LEDGER_SOURCE_LABELS, formatDateFr, formatEur } from '../lib/v2Constants';
 
 interface CharityLedgerProps {
   open: boolean;
