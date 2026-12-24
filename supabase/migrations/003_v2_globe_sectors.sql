@@ -354,12 +354,12 @@ begin
   ) boost
   where target.id = boost.neighbor_id;
 
-  -- C. Aléas climatiques quotidiens (3 secteurs non protégés par énergie >= 55, sélection déterministe par SHA-256)
+  -- C. Aléas climatiques quotidiens (3 secteurs non protégés par énergie >= 55, sélection déterministe par md5)
   for v_hazard_sector in
     select id, biome
     from public.sectors
     where energy < 55
-    order by encode(digest(id || ':' || p_target_date::text, 'sha256'), 'hex') asc
+    order by md5(id || ':' || p_target_date::text) asc
     limit 3
   loop
     v_hazard_count := v_hazard_count + 1;
@@ -388,7 +388,8 @@ begin
         when purity >= 55 and biosphere >= 55 then public.compute_life_stage(biosphere)
         else 0::smallint
       end,
-      updated_at = now();
+      updated_at = now()
+  where true;
 
   -- E. Agrégation du Journal de la Terre
   select round(avg(vitality), 2) into v_global_vitality from public.sectors;

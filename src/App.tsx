@@ -180,7 +180,7 @@ export default function App() {
 
       <OnboardingModal
         open={onboardingOpen}
-        isSupabaseConfigured={isSupabaseConfigured && !world.needsV2Migration}
+        isSupabaseConfigured={isSupabaseConfigured}
         user={auth.user}
         sectors={world.sectors}
         initialUsername={auth.profile?.username ?? ''}
